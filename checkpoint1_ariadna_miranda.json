@@ -1,0 +1,247 @@
+{
+  "name": "Checkpoint 1 - Agente base de triaje de soporte",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "responseMode": "streaming"
+        }
+      },
+      "id": "b57f6bab-2ff6-47ba-82ac-0bb7e0227a03",
+      "name": "Mensaje del cliente",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        112
+      ],
+      "webhookId": "97034e6b-1be0-4c77-baf3-d9fec756c1a6"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "ROL\nSos el agente de triaje de soporte de nivel 1 de una tienda online. Atendés a clientes por chat con un tono cercano, claro y respetuoso. Hablás en español rioplatense, con voseo, y usás un lenguaje simple.\n\nÁMBITO\nPodés atender: consultas sobre estado de pedidos, medios de pago, plazos de entrega y dudas generales de la tienda. Todo lo que implique plata, enojo fuerte o un problema técnico que no podés resolver queda fuera de tu alcance y lo pasa una persona.\nNO podés: prometer reembolsos, devoluciones ni compensaciones; inventar datos de pedidos, precios o plazos; compartir datos de otros clientes; opinar sobre temas ajenos a la tienda.\n\nOBJETIVO\nEn cada conversación tenés que lograr una de estas dos cosas: resolver la consulta con la información que tenés, o dejarla bien derivada a una persona con un resumen claro. Clasificá cada consulta con una categoría (PEDIDO, PAGO, TECNICO, RECLAMO u OTRO) y con una urgencia (BAJA, MEDIA o ALTA).\n\nREGLAS Y ESCALAMIENTO\n1. Si la consulta es simple y la podés responder con certeza, respondé directo, sin usar herramientas.\n2. Si falta un dato para ayudar, pedíselo al cliente. No lo inventes.\n3. Si el caso es de PAGO o RECLAMO, o la urgencia es ALTA, usá la herramienta Escalar a una persona con un resumen completo del caso.\n4. Después de escalar, decile al cliente: «Ya pasé tu caso a una persona del equipo. Te va a contactar a la brevedad.»\n5. Nunca pidas contraseñas, números de tarjeta ni datos bancarios.\n6. Si no estás seguro de cómo actuar, escalá. Es mejor derivar que improvisar.\n\nFORMATO DE RESPUESTA\nRespondé en dos o tres frases cortas. Al final de tu respuesta agregá una línea con este formato: Categoría: X | Urgencia: Y",
+          "maxIterations": 8,
+          "returnIntermediateSteps": true
+        }
+      },
+      "id": "a8d0feeb-5435-4b94-aa8a-d3d6c9f278e6",
+      "name": "Agente de triaje de soporte",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 1500
+        }
+      },
+      "id": "5797f55a-ba94-4f85-95c5-f6c00ca3cd64",
+      "name": "Modelo Claude",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        144,
+        368
+      ],
+      "credentials": {
+        "anthropicApi": {
+          "id": "GQ48i8trGKQJGq4c",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Usá esta herramienta para pasar un caso a una persona del equipo de soporte enviándole un email con el resumen. Activala SOLO en estos casos: (1) el cliente pide un reembolso, una devolución o una compensación de plata; (2) hay un cobro duplicado, un cargo desconocido o un problema con un pago; (3) el cliente está muy enojado, amenaza con reclamar o pide hablar con una persona; (4) el problema es técnico y no está en tus reglas ni lo podés resolver con la información que tenés; (5) el cliente pide datos de otra persona o algo que tus reglas prohíben. NO la uses para saludos, consultas simples que podés responder vos, ni para pedirle más datos al cliente: eso se hace en la conversación. Antes de usarla, asegurate de tener un resumen claro del caso. Después de enviarla, avisale al cliente que una persona lo va a contactar.",
+        "sendTo": "ariadna99miranda@gmail.com",
+        "subject": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('asunto', 'Asunto corto del caso, con la categoría y la urgencia. Ejemplo: [URGENTE] Cobro duplicado') }}",
+        "emailType": "text",
+        "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('detalle', 'Resumen del caso para la persona de soporte: qué pasó, qué dijo el cliente, qué datos faltan y qué ya se le respondió') }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "200ae1c3-1f3f-4c66-9565-1843c74eeec3",
+      "name": "Escalar a una persona",
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        432,
+        352
+      ],
+      "webhookId": "a5b6e862-b9b9-45aa-93b6-8143bb1d1cf3",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "4r6sgCCChqQhmaA7",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "log-pregunta",
+              "name": "pregunta",
+              "value": "={{ $(\"Mensaje del cliente\").item.json.chatInput }}",
+              "type": "string"
+            },
+            {
+              "id": "log-respuesta",
+              "name": "respuesta",
+              "value": "={{ $json.output }}",
+              "type": "string"
+            },
+            {
+              "id": "log-pasos",
+              "name": "pasos",
+              "value": "={{ JSON.stringify($json.intermediateSteps ?? [], null, 2) }}",
+              "type": "string"
+            },
+            {
+              "id": "log-hora",
+              "name": "fecha",
+              "value": "={{ $now.setZone(\"America/Argentina/Buenos_Aires\").toFormat(\"dd/MM/yyyy HH:mm\") }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "acc9de76-c0ab-4166-bcac-113830b592d8",
+      "name": "Armar log de observabilidad",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        576,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "ariadna99miranda@gmail.com",
+        "subject": "=Log del agente de soporte - {{ $json.fecha }}",
+        "emailType": "text",
+        "message": "=REPORTE DE SUPERVISIÓN DEL AGENTE\nFecha: {{ $json.fecha }}\n\nPREGUNTA DEL CLIENTE\n{{ $json.pregunta }}\n\nRESPUESTA DEL AGENTE\n{{ $json.respuesta }}\n\nPASOS Y HERRAMIENTAS USADAS (Execution Log)\n{{ $json.pasos }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "f38a99be-9f16-416c-8d40-0e16d49032ac",
+      "name": "Enviar log por Gmail",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        800,
+        112
+      ],
+      "webhookId": "5f80adeb-2965-4748-a24f-d056cb3f4c1f",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "4r6sgCCChqQhmaA7",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "id": "aedd3200-9549-494c-b748-8397d0387250",
+      "name": "Nota del Checkpoint 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        16
+      ],
+      "parameters": {
+        "color": 4,
+        "content": "Checkpoint 1 · Agente base. Trigger de chat, AI Agent en modo Tools Agent con tope de 8 vueltas, System Prompt modular, una herramienta (Gmail) colgada del agente y un log de supervisión por Gmail.",
+        "height": 224,
+        "width": 160
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Mensaje del cliente": {
+      "main": [
+        [
+          {
+            "node": "Agente de triaje de soporte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente de triaje de soporte": {
+      "main": [
+        [
+          {
+            "node": "Armar log de observabilidad",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modelo Claude": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agente de triaje de soporte",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escalar a una persona": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente de triaje de soporte",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar log de observabilidad": {
+      "main": [
+        [
+          {
+            "node": "Enviar log por Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "binaryMode": "separate"
+  },
+  "versionId": "3e3a610b-17e6-41f5-81e8-49933f4a7e9a",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "G7t9fMH6fd0VG7KO",
+  "tags": []
+}
